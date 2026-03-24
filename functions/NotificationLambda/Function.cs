@@ -7,6 +7,7 @@ using Fiap.CloudGames.Infrastructure;
 using Fiap.CloudGames.NotificationLambda.Handlers;
 using Fiap.CloudGames.NotificationLambda.Messages;
 using Fiap.CloudGames.NotificationLambda.Services;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
