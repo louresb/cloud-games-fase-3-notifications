@@ -1,9 +1,7 @@
 using Amazon.Lambda.Core;
 using Amazon.Lambda.SQSEvents;
-using Fiap.CloudGames.Application.Payments.Consumers;
-using Fiap.CloudGames.Application.Users.Consumers;
 using Fiap.CloudGames.Domain.Email.Interfaces;
-using Fiap.CloudGames.Infrastructure;
+using Fiap.CloudGames.Infrastructure.Email.Services;
 using Fiap.CloudGames.NotificationLambda.Handlers;
 using Fiap.CloudGames.NotificationLambda.Messages;
 using Fiap.CloudGames.NotificationLambda.Services;
@@ -45,33 +43,18 @@ public class Function
             builder.AddSerilog();
         });
 
-        // Add infrastructure (includes email service via ConsoleEmailService)
-        services.AddInfrastructure(
-            new ConfigurationBuilder()
-                .AddEnvironmentVariables()
-                .Build(),
-            typeof(UserSignedUpConsumer).Assembly,
-            consumerEventTypes:
-            [
-                typeof(UserSignedUpConsumer),
-                typeof(UserEmailConfirmedConsumer),
-                typeof(UserInvitedConsumer),
-                typeof(UserFirstAccessedConsumer),
-                typeof(UserForgotPasswordConsumer),
-                typeof(UserPasswordResetedConsumer),
-                typeof(PaymentLinkGeneratedConsumer),
-                typeof(PaymentRefundedConsumer),
-                typeof(PaymentSucceededConsumer),
-            ]);
+        // Lambda-specific bootstrap: only register the dependencies needed
+        // for SQS message handling (no RabbitMQ/MassTransit/queue settings).
+        services.AddSingleton<IEmailService, ConsoleEmailService>();
 
         // Register event handlers that will be used by the Lambda
-        services.AddScoped<PaymentSucceededHandler>();
-        services.AddScoped<PaymentFailedHandler>();
-        services.AddScoped<PaymentRefundedHandler>();
-        services.AddScoped<UserSignedUpHandler>();
+        services.AddTransient<PaymentSucceededHandler>();
+        services.AddTransient<PaymentFailedHandler>();
+        services.AddTransient<PaymentRefundedHandler>();
+        services.AddTransient<UserSignedUpHandler>();
 
         // Register the event dispatcher service
-        services.AddScoped<IEventDispatcher, EventDispatcher>();
+        services.AddSingleton<IEventDispatcher, EventDispatcher>();
 
         _serviceProvider = services.BuildServiceProvider();
         _logger = _serviceProvider.GetRequiredService<ILogger<Function>>();

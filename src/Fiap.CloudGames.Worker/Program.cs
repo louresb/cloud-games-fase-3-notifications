@@ -32,21 +32,34 @@ Log.Logger = new LoggerConfiguration()
 // Substitui o logger padrão do .NET pelo Serilog
 builder.Host.UseSerilog();
 
-builder.Services.AddInfrastructure(
-    builder.Configuration, 
-    typeof(UserSignedUpConsumer).Assembly,
-    consumerEventTypes:
-    [
-        typeof(UserSignedUpConsumer),
-        typeof(UserEmailConfirmedConsumer),
-        typeof(UserInvitedConsumer),
-        typeof(UserFirstAccessedConsumer),
-        typeof(UserForgotPasswordConsumer),
-        typeof(UserPasswordResetedConsumer),
-        typeof(PaymentLinkGeneratedConsumer),
-        typeof(PaymentRefundedConsumer),
-        typeof(PaymentSucceededConsumer),
-    ]);
+// Configure infrastructure based on messaging provider
+var messagingProvider = builder.Configuration["MESSAGING_PROVIDER"] ?? "RabbitMQ";
+Log.Information("Using messaging provider: {MessagingProvider}", messagingProvider);
+
+if (messagingProvider.Equals("SQS", StringComparison.OrdinalIgnoreCase))
+{
+    // SQS mode for AWS ECS deployment
+    builder.Services.AddInfrastructureSqs(builder.Configuration);
+}
+else
+{
+    // RabbitMQ mode for local/dev
+    builder.Services.AddInfrastructure(
+        builder.Configuration, 
+        typeof(UserSignedUpConsumer).Assembly,
+        consumerEventTypes:
+        [
+            typeof(UserSignedUpConsumer),
+            typeof(UserEmailConfirmedConsumer),
+            typeof(UserInvitedConsumer),
+            typeof(UserFirstAccessedConsumer),
+            typeof(UserForgotPasswordConsumer),
+            typeof(UserPasswordResetedConsumer),
+            typeof(PaymentLinkGeneratedConsumer),
+            typeof(PaymentRefundedConsumer),
+            typeof(PaymentSucceededConsumer),
+        ]);
+}
 
 var app = builder.Build();
 

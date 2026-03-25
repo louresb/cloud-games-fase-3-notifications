@@ -1,9 +1,12 @@
 using System.Reflection;
+using Amazon.SQS;
 using Fiap.CloudGames.Domain.Email.Interfaces;
 using Fiap.CloudGames.Infrastructure.Email.Services;
+using Fiap.CloudGames.Infrastructure.Messaging;
 using MassTransit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Fiap.CloudGames.Infrastructure;
 
@@ -65,6 +68,36 @@ public static class DependencyInjection
                 });
             });
         });
+
+        services.AddHealthChecks();
+    }
+
+    /// <summary>
+    /// Register infrastructure for SQS-based notification processing (AWS ECS deployment).
+    /// Uses AWS SQS polling instead of MassTransit/RabbitMQ.
+    /// </summary>
+    public static void AddInfrastructureSqs(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.AddSingleton<IEmailService, ConsoleEmailService>();
+
+        var queueUrl = configuration["MAIN_SQS_QUEUE_URL"] 
+            ?? throw new InvalidOperationException("MAIN_SQS_QUEUE_URL environment variable not configured.");
+
+        // Register AWS SDK
+        services.AddAWSService<IAmazonSQS>();
+
+        // Register the SQS polling background service
+        services.AddSingleton<SqsNotificationPollingService>(sp =>
+        {
+            var sqsClient = sp.GetRequiredService<IAmazonSQS>();
+            var emailService = sp.GetRequiredService<IEmailService>();
+            var logger = sp.GetRequiredService<ILogger<SqsNotificationPollingService>>();
+            return new SqsNotificationPollingService(queueUrl, sqsClient, emailService, logger);
+        });
+
+        services.AddHostedService(sp => sp.GetRequiredService<SqsNotificationPollingService>());
 
         services.AddHealthChecks();
     }
