@@ -1,3 +1,5 @@
+<!-- readme-language: pt-BR -->
+
 # FIAP Cloud Games - Notifications (Fase 3)
 
 Microsserviço de notificações orientado a eventos, implementado como processador serverless em AWS Lambda.
